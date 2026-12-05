@@ -226,6 +226,19 @@
             preview.style.display = "block";
 
         });
+        const generateBtn = document.getElementById("generateBtn");
+
+generateBtn.addEventListener("click", function () {
+    const file = imageUpload.files[0];
+
+    if (!file) {
+        alert("Please select an image first.");
+        return;
+    }
+
+    generateBtn.textContent = "Button Working!";
+    alert("Generate Video button is working!");
+});
     </script>
 
 </body>
