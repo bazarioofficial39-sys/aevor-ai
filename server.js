@@ -161,6 +161,7 @@ app.post('/api/upload-image', upload.single('image'), async (req, res) => {
             body: req.file.buffer
         });
 
+        
         if (!imageResponse.ok) {
             return res.status(502).json({
                 error: 'Image upload failed.'
@@ -179,6 +180,80 @@ app.post('/api/upload-image', upload.single('image'), async (req, res) => {
 
         return res.status(500).json({
             error: 'Image upload failed. Please try again.'
+        });
+    }
+});
+
+app.post('/api/generate-video', async (req, res) => {
+    try {
+        const magicKey = process.env.MAGIC_HOUR_API_KEY;
+        const { filePath, prompt } = req.body;
+
+        if (!magicKey) {
+            return res.status(503).json({
+                error: 'Magic Hour API key is missing.'
+            });
+        }
+
+        if (
+            typeof filePath !== 'string' ||
+            !filePath.startsWith('api-assets/')
+        ) {
+            return res.status(400).json({
+                error: 'Invalid image file path.'
+            });
+        }
+
+        if (typeof prompt !== 'string' || !prompt.trim()) {
+            return res.status(400).json({
+                error: 'Please enter a video prompt.'
+            });
+        }
+
+        const response = await fetch(
+            'https://api.magichour.ai/v1/image-to-video',
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${magicKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    assets: {
+                        image_file_path: filePath
+                    },
+                    end_seconds: 5,
+                    style: {
+                        prompt: prompt.trim()
+                    },
+                    model: 'ltx-2.5',
+                    resolution: '480p',
+                    name: 'AEVOR AI Image to Video'
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            console.error('Magic Hour generation error:', data);
+
+            return res.status(response.status).json({
+                error: data.message || 'Video generation request failed.'
+            });
+        }
+
+        return res.json({
+            success: true,
+            projectId: data.id,
+            message: 'Video generation started.'
+        });
+
+    } catch (error) {
+        console.error('Video generation error:', error.message);
+
+        return res.status(500).json({
+            error: 'Could not start video generation.'
         });
     }
 });
