@@ -199,78 +199,109 @@
     </div>
 
     <script>
-        const imageUpload = document.getElementById("imageUpload");
-        const preview = document.getElementById("preview");
-
-        let previousImageURL = null;
-
-        imageUpload.addEventListener("change", function () {
-
-            const file = this.files[0];
-
-            if (!file) return;
-
-            if (!["image/jpeg", "image/png"].includes(file.type)) {
-                alert("Please select a JPG or PNG image.");
-                this.value = "";
-                return;
-            }
-
-            if (previousImageURL) {
-                URL.revokeObjectURL(previousImageURL);
-            }
-
-            previousImageURL = URL.createObjectURL(file);
-
-            preview.src = previousImageURL;
-            preview.style.display = "block";
-
-        });
-        
+   
+<script>
+const imageUpload = document.getElementById("imageUpload");
+const preview = document.getElementById("preview");
 const generateBtn = document.getElementById("generateBtn");
+const videoPrompt = document.getElementById("videoPrompt");
+
+let previousImageURL = null;
+
+imageUpload.addEventListener("change", function () {
+    const file = this.files[0];
+
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+        alert("Please select a JPG or PNG image.");
+        this.value = "";
+        return;
+    }
+
+    if (previousImageURL) {
+        URL.revokeObjectURL(previousImageURL);
+    }
+
+    previousImageURL = URL.createObjectURL(file);
+    preview.src = previousImageURL;
+    preview.style.display = "block";
+});
 
 generateBtn.addEventListener("click", async function () {
     const file = imageUpload.files[0];
+    const prompt = videoPrompt.value.trim();
 
     if (!file) {
         alert("Please select an image first.");
         return;
     }
 
-    const formData = new FormData();
-    formData.append("image", file);
+    if (!prompt) {
+        alert("Please enter a video prompt.");
+        return;
+    }
 
     generateBtn.disabled = true;
-    generateBtn.textContent = "Uploading Image...";
 
     try {
-        const response = await fetch("/api/upload-image", {
+        // STEP 1: Upload image
+        generateBtn.textContent = "Uploading Image...";
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        const uploadResponse = await fetch("/api/upload-image", {
             method: "POST",
             body: formData
         });
 
-        const result = await response.json();
+        const uploadResult = await uploadResponse.json();
 
-        if (!response.ok) {
-            throw new Error(result.error || "Image upload failed.");
+        if (!uploadResponse.ok) {
+            throw new Error(uploadResult.error || "Image upload failed.");
         }
 
-        generateBtn.textContent = "Image Uploaded ✓";
+        // STEP 2: Start video generation
+        generateBtn.textContent = "Starting Video Generation...";
 
-        console.log("Uploaded file path:", result.filePath);
+        const videoResponse = await fetch("/api/generate-video", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                filePath: uploadResult.filePath,
+                prompt: prompt
+            })
+        });
 
-        alert("Image uploaded successfully!");
+        const videoResult = await videoResponse.json();
+
+        if (!videoResponse.ok) {
+            throw new Error(videoResult.error || "Video generation failed.");
+        }
+
+        generateBtn.textContent = "Generation Started ✓";
+
+        alert(
+            "Video generation started successfully!\nProject ID: " +
+            videoResult.projectId
+        );
+
+        console.log("Video project:", videoResult);
 
     } catch (error) {
-        console.error("Upload error:", error);
-
-        generateBtn.textContent = "Upload Failed";
+        console.error("Generation error:", error);
+        generateBtn.textContent = "Try Again";
         alert(error.message);
 
     } finally {
         generateBtn.disabled = false;
     }
 });
+</script>
+
 
     </script>
 
