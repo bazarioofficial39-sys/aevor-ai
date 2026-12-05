@@ -257,7 +257,48 @@ app.post('/api/generate-video', async (req, res) => {
         });
     }
 });
+app.get('/api/video-status/:id', async (req, res) => {
+  try {
+    const magicKey = process.env.MAGIC_HOUR_API_KEY;
+    const projectId = req.params.id;
 
+    if (!magicKey) {
+      return res.status(503).json({ error: 'API key is missing.' });
+    }
+
+    if (!/^[a-zA-Z0-9_-]+$/.test(projectId)) {
+      return res.status(400).json({ error: 'Invalid project ID.' });
+    }
+
+    const response = await fetch(
+      `https://api.magichour.ai/v1/video-projects/${encodeURIComponent(projectId)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${magicKey}`
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || 'Could not check video status.'
+      });
+    }
+
+    res.json({
+      success: true,
+      status: data.status,
+      downloads: data.downloads || [],
+      error: data.error || null
+    });
+
+  } catch (error) {
+    console.error('Video status error:', error.message);
+    res.status(500).json({ error: 'Could not check video status.' });
+  }
+});
 app.post('/api/chat', async (req, res) => {
   if (!ai) {
     return res.status(503).json({
