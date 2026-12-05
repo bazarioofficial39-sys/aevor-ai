@@ -198,8 +198,7 @@
 
     </div>
 
-    <script>
-   
+    
 <script>
 const imageUpload = document.getElementById("imageUpload");
 const preview = document.getElementById("preview");
@@ -207,6 +206,20 @@ const generateBtn = document.getElementById("generateBtn");
 const videoPrompt = document.getElementById("videoPrompt");
 
 let previousImageURL = null;
+
+const statusText = document.createElement("p");
+statusText.style.marginTop = "20px";
+statusText.style.color = "gold";
+statusText.textContent = "";
+generateBtn.insertAdjacentElement("afterend", statusText);
+
+const videoPlayer = document.createElement("video");
+videoPlayer.controls = true;
+videoPlayer.style.display = "none";
+videoPlayer.style.width = "100%";
+videoPlayer.style.marginTop = "20px";
+videoPlayer.style.borderRadius = "10px";
+generateBtn.insertAdjacentElement("afterend", videoPlayer);
 
 imageUpload.addEventListener("change", function () {
     const file = this.files[0];
@@ -228,6 +241,62 @@ imageUpload.addEventListener("change", function () {
     preview.style.display = "block";
 });
 
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function checkVideoStatus(projectId) {
+    const maxAttempts = 120;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        statusText.textContent =
+            "Generating video... Please wait (" + (attempt + 1) + ")";
+
+        await wait(5000);
+
+        const response = await fetch(
+            "/api/video-status/" + encodeURIComponent(projectId)
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Status check failed.");
+        }
+
+        console.log("Video status:", result);
+
+        if (result.status === "complete") {
+            const download = result.downloads?.find(
+                item => item.url || item.file_url
+            );
+
+            const videoURL = download?.url || download?.file_url;
+
+            if (!videoURL) {
+                throw new Error(
+                    "Video completed, but its download URL was not returned."
+                );
+            }
+
+            videoPlayer.src = videoURL;
+            videoPlayer.style.display = "block";
+            statusText.textContent = "Your video is ready!";
+            generateBtn.textContent = "Generate Another Video";
+
+            return;
+        }
+
+        if (
+            ["error", "canceled"].includes(result.status)
+        ) {
+            throw new Error("Video generation " + result.status + ".");
+        }
+    }
+
+    throw new Error("Video is taking too long. Check again later.");
+}
+
 generateBtn.addEventListener("click", async function () {
     const file = imageUpload.files[0];
     const prompt = videoPrompt.value.trim();
@@ -243,9 +312,12 @@ generateBtn.addEventListener("click", async function () {
     }
 
     generateBtn.disabled = true;
+    videoPlayer.pause();
+    videoPlayer.removeAttribute("src");
+    videoPlayer.style.display = "none";
+    statusText.textContent = "";
 
     try {
-        // STEP 1: Upload image
         generateBtn.textContent = "Uploading Image...";
 
         const formData = new FormData();
@@ -262,7 +334,6 @@ generateBtn.addEventListener("click", async function () {
             throw new Error(uploadResult.error || "Image upload failed.");
         }
 
-        // STEP 2: Start video generation
         generateBtn.textContent = "Starting Video Generation...";
 
         const videoResponse = await fetch("/api/generate-video", {
@@ -282,19 +353,19 @@ generateBtn.addEventListener("click", async function () {
             throw new Error(videoResult.error || "Video generation failed.");
         }
 
-        generateBtn.textContent = "Generation Started ✓";
+        if (!videoResult.projectId) {
+            throw new Error("Project ID was not returned.");
+        }
 
-        alert(
-            "Video generation started successfully!\nProject ID: " +
-            videoResult.projectId
-        );
+        generateBtn.textContent = "Checking Video...";
+        statusText.textContent = "Generation started. Please wait.";
 
-        console.log("Video project:", videoResult);
+        await checkVideoStatus(videoResult.projectId);
 
     } catch (error) {
         console.error("Generation error:", error);
+        statusText.textContent = error.message;
         generateBtn.textContent = "Try Again";
-        alert(error.message);
 
     } finally {
         generateBtn.disabled = false;
@@ -302,8 +373,6 @@ generateBtn.addEventListener("click", async function () {
 });
 </script>
 
-
-    </script>
 
 </body>
 </html>
