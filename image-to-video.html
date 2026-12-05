@@ -226,9 +226,10 @@
             preview.style.display = "block";
 
         });
-        const generateBtn = document.getElementById("generateBtn");
+        
+const generateBtn = document.getElementById("generateBtn");
 
-generateBtn.addEventListener("click", function () {
+generateBtn.addEventListener("click", async function () {
     const file = imageUpload.files[0];
 
     if (!file) {
@@ -236,9 +237,41 @@ generateBtn.addEventListener("click", function () {
         return;
     }
 
-    generateBtn.textContent = "Button Working!";
-    alert("Generate Video button is working!");
+    const formData = new FormData();
+    formData.append("image", file);
+
+    generateBtn.disabled = true;
+    generateBtn.textContent = "Uploading Image...";
+
+    try {
+        const response = await fetch("/api/upload-image", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Image upload failed.");
+        }
+
+        generateBtn.textContent = "Image Uploaded ✓";
+
+        console.log("Uploaded file path:", result.filePath);
+
+        alert("Image uploaded successfully!");
+
+    } catch (error) {
+        console.error("Upload error:", error);
+
+        generateBtn.textContent = "Upload Failed";
+        alert(error.message);
+
+    } finally {
+        generateBtn.disabled = false;
+    }
 });
+
     </script>
 
 </body>
