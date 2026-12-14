@@ -1,4 +1,5 @@
 
+import { OAuth2Client } from 'google-auth-library';
 import 'dotenv/config';
 import express from 'express';
 import Groq from 'groq-sdk';
@@ -8,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+const googleClient = new OAuth2Client(
+    process.env.GOOGLE_CLIENT_ID
+);
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -25,6 +29,48 @@ const upload = multer({
 });
 
 app.use(express.json({ limit: '1mb' })); 
+async function requireGoogleLogin(req, res, next) {
+    try {
+        const authHeader = req.headers.authorization || '';
+
+        const token = authHeader.startsWith('Bearer ')
+            ? authHeader.slice(7)
+            : '';
+
+        if (!token) {
+            return res.status(401).json({
+                error: 'Please login with Google first.'
+            });
+        }
+
+        const ticket = await googleClient.verifyIdToken({
+            idToken: token,
+            audience: process.env.GOOGLE_CLIENT_ID
+        });
+
+        const user = ticket.getPayload();
+
+        if (!user || !user.email_verified) {
+            return res.status(401).json({
+                error: 'Google verification failed.'
+            });
+        }
+
+        req.user = {
+            googleId: user.sub,
+            name: user.name,
+            email: user.email,
+            picture: user.picture
+        };
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            error: 'Invalid login. Please sign in again.'
+        });
+    }
+}
 app.use(express.static(__dirname, {
     extensions: ['html']
 }));const apiKey = process.env.GROQ_API_KEY;
