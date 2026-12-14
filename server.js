@@ -32,6 +32,47 @@ app.use(express.json({ limit: '1mb' }));
 async function requireGoogleLogin(req, res, next) {
     try {
         const authHeader = req.headers.authorization || '';
+        const token = authHeader.startsWith('Bearer ')
+            ? authHeader.slice(7)
+            : '';
+
+        if (!token) {
+            return res.status(401).json({
+                error: 'Please login with Google first.'
+            });
+        }
+
+        const ticket = await googleClient.verifyIdToken({
+            idToken: token,
+            audience: process.env.GOOGLE_CLIENT_ID
+        });
+
+        const user = ticket.getPayload();
+
+        if (!user || !user.email_verified) {
+            return res.status(401).json({
+                error: 'Google verification failed.'
+            });
+        }
+
+        req.user = {
+            googleId: user.sub,
+            name: user.name,
+            email: user.email,
+            picture: user.picture
+        };
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            error: 'Invalid login. Please sign in again.'
+        });
+    }
+}
+async function requireGoogleLogin(req, res, next) {
+    try {
+        const authHeader = req.headers.authorization || '';
 
         const token = authHeader.startsWith('Bearer ')
             ? authHeader.slice(7)
@@ -144,8 +185,7 @@ Explain technical topics step by step when needed.
 Be honest about uncertainty and never invent facts.
 `;
 
-app.post('/api/upload-image', upload.single('image'), async (req, res) => {
-    try {
+app.post('/api/upload-image', requireGoogleLogin, upload.single('image'), async (req, res) => {    try {
         const magicKey = process.env.MAGIC_HOUR_API_KEY;
 
         if (!magicKey) {
@@ -231,8 +271,7 @@ app.post('/api/upload-image', upload.single('image'), async (req, res) => {
     }
 });
 
-app.post('/api/generate-video', async (req, res) => {
-    try {
+app.post('/api/generate-video', requireGoogleLogin, async (req, res) => {    try {
         const magicKey = process.env.MAGIC_HOUR_API_KEY;
         const { filePath, prompt } = req.body;
 
@@ -304,8 +343,7 @@ app.post('/api/generate-video', async (req, res) => {
         });
     }
 });
-app.get('/api/video-status/:id', async (req, res) => {
-  try {
+app.get('/api/video-status/:id', requireGoogleLogin, async (req, res) => {  try {
     const magicKey = process.env.MAGIC_HOUR_API_KEY;
     const projectId = req.params.id;
 
